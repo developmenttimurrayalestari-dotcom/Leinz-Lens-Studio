@@ -14,7 +14,7 @@
   const baseCamera = () => ({yaw:-.62,pitch:.12,zoom:1});
   const angle = (value,fallback=0) => Number.isFinite(Number(value)) ? Math.atan2(Math.sin(Number(value)),Math.cos(Number(value))) : fallback;
   const normalizeCamera = (input={},fallback=baseCamera()) => ({yaw:angle(input?.yaw,fallback.yaw),pitch:angle(input?.pitch,fallback.pitch),zoom:clamp(input?.zoom,.55,2.6,fallback.zoom)});
-  const freshState = () => ({active:'a',uvExposure:0,optics:{useOverride:false,profile:defaultOpticalProfile()},showFrame:true,showTemples:true,frameStyle:'full-rim',shape:'001',width:52,height:38,dbl:18,sph:-4,cyl:-1,axis:180,add:0,pdR:31.5,pdL:31.5,heightR:19,heightL:19,allowanceDiameter:2,sync:true,camera:baseCamera(),a:{photochromic:false,index:'1.74',productId:'DMO:SPHW74',skuId:null,blankIdR:null,blankIdL:null,tintCode:'09S',note:'',customColor:'#9b7965'},b:{photochromic:false,index:'1.50',productId:'SOA:SPHW50',skuId:null,blankIdR:null,blankIdL:null,tintCode:'09S',note:'',customColor:'#9b7965'}});
+  const freshState = () => ({active:'a',uvExposure:0,optics:{useOverride:false,useLeinzCt:false,profile:defaultOpticalProfile()},showFrame:true,showTemples:true,frameStyle:'full-rim',shape:'001',width:52,height:38,dbl:18,sph:-4,cyl:-1,axis:180,add:0,pdR:31.5,pdL:31.5,heightR:19,heightL:19,allowanceDiameter:2,sync:true,camera:baseCamera(),a:{photochromic:false,index:'1.74',productId:'DMO:SPHW74',skuId:null,blankIdR:null,blankIdL:null,tintCode:'09S',note:'',customColor:'#9b7965'},b:{photochromic:false,index:'1.50',productId:'SOA:SPHW50',skuId:null,blankIdR:null,blankIdL:null,tintCode:'09S',note:'',customColor:'#9b7965'}});
   const icons = {
     search:'<circle cx="10.8" cy="10.8" r="6.5"/><path d="m16 16 4.6 4.6"/>',
     download:'<path d="M12 3v12m-4-4 4 4 4-4M4 16v4h16v-4"/>',
@@ -78,7 +78,7 @@ function rebuildMasterMaps(){
     skuManager?.updateMaterials(data.materials);
     if(state)state=normalizeState(state);
     if(syncManager)masterManager?.updateCatalogs(data);
-    if(adminManager?.tab==='indices'&&!adminManager.isBusy()&&!adminManager.isDirty())adminManager.render();
+    if(['indices','leinz-ct'].includes(adminManager?.tab)&&!adminManager.isBusy()&&!adminManager.isDirty())adminManager.render();
     if(state&&viewers.a)renderAll();else renderManageSummary();
   }
   function renderManageSummary(){
@@ -112,10 +112,16 @@ function rebuildMasterMaps(){
   function opticalProfileFor(key,eye){
     const candidate=state.optics?.useOverride?state.optics.profile:
       blankMap.get(state[key]['blankId'+eye])?.opticalProfile||productMap.get(state[key].productId)?.opticalProfile;
-    return {...defaultOpticalProfile(),...(candidate||{})};
+    return LeinzCatalogModel.applyLeinzCt({...defaultOpticalProfile(),...(candidate||{})},state[key].index,data.materials,state.optics?.useLeinzCt);
   }
   function renderOpticsControls(){
     const optics=state.optics,profile=optics.profile;
+    $('#leinz-ct-enabled').checked=optics.useLeinzCt;
+    const rules=LeinzCatalogModel.leinzCtRules(data.materials);
+    $('#leinz-ct-status').textContent=(optics.useLeinzCt?'CT Leinz aktif. ':'CT Leinz nonaktif. ')+['a','b'].map(key=>{
+      const minimum=rules[state[key].index];
+      return key.toUpperCase()+' · '+state[key].index+': '+(optics.useLeinzCt&&minimum!==undefined?'minimum CT '+fmt(minimum)+' mm':'batas CT dari perhitungan semula');
+    }).join(' | ');
     $('#optics-override').checked=optics.useOverride;$('#optics-fields').disabled=!optics.useOverride;
     for(const [id,key]of [['min-ct','minCenterMm'],['min-et','minEdgeMm'],['front-power','frontPowerD'],['ref-index','curveReferenceIndex'],['curve-basis','frontCurveBasis'],['source','source'],['reference','reference']])$('#optics-'+id).value=profile[key]??'';
     $('#optics-radius').value=profile.frontRadiusMm??'';
@@ -135,7 +141,7 @@ function rebuildMasterMaps(){
     const checked=LeinzCatalogModel.validateOpticalProfile(profile);
     const message=$('#optics-error');
     if(!checked.ok){message.textContent=checked.errors.join(' ');message.hidden=false;return;}
-    state.optics={useOverride:true,profile:checked.value};message.hidden=true;renderAll();toast('Parameter CT/ET diterapkan pada pasangan A dan B.');
+    state.optics={...state.optics,useOverride:true,profile:checked.value};message.hidden=true;renderAll();toast('Parameter CT/ET diterapkan pada pasangan A dan B.');
   }
   function metricError(key){
     const errors=previewMetrics[key]?.errors;
@@ -157,7 +163,7 @@ function rebuildMasterMaps(){
     s.uvExposure=clamp(s.uvExposure,0,100,0);
     s.frameStyle=Object.hasOwn(FRAME_STYLES,s.frameStyle)?s.frameStyle:'full-rim';
     const profileCheck=LeinzCatalogModel.validateOpticalProfile(s.optics?.profile||defaultOpticalProfile());
-    s.optics={useOverride:s.optics?.useOverride===true&&profileCheck.ok,profile:{...defaultOpticalProfile(),...(profileCheck.ok?profileCheck.value:{})}};
+    s.optics={useOverride:s.optics?.useOverride===true&&profileCheck.ok,useLeinzCt:s.optics?.useLeinzCt===true,profile:{...defaultOpticalProfile(),...(profileCheck.ok?profileCheck.value:{})}};
     for(const [k,min,max] of [['width',35,70],['height',25,60],['dbl',10,28],['sph',-20,12],['cyl',-7,0],['axis',0,180],['add',0,4],['pdR',20,45],['pdL',20,45],['heightR',0,60],['heightL',0,60],['allowanceDiameter',0,10]])s[k]=clamp(s[k],min,max,base[k]);
     const shape=data.shapes.items.find(x=>x.code===s.shape);
     if(isShapePreset(shape)&&s.shapeRevision!==shape.geometryRevision){
@@ -466,8 +472,8 @@ function rebuildMasterMaps(){
   function renderAll(){recalculatePlanning();renderControls();updatePreview();renderCatalog();renderMaterials();renderManageSummary();applyAccess();persist();}
   function showManage(kind=currentManageTab,detail=null){
     if(!canManage()){toast('Menu Manage hanya dapat diakses administrator.');return false;}
-    if(!['materials','shapes','tints','skus','indices','users'].includes(kind))kind='materials';
-    const settings=['indices','users'].includes(kind);
+    if(!['materials','shapes','tints','skus','indices','leinz-ct','users'].includes(kind))kind='materials';
+    const settings=['indices','leinz-ct','users'].includes(kind);
     if((kind!==currentManageTab||detail!==currentManageDetail)&&adminManager&&!adminManager.confirmLeave())return false;
     if((kind==='skus'||settings||detail)&&masterManager?.isDirty()&&!masterManager.confirmLeave())return false;
     if(masterManager?.isBusy()||adminManager?.isBusy())return false;
@@ -548,6 +554,7 @@ function rebuildMasterMaps(){
     $('#batch-rows').addEventListener('change',event=>{const el=event.target,at=Number(el.dataset.batchRow),field=el.dataset.batchField;if(!Number.isInteger(at)||!batchRows[at]||!['sph','cyl','add'].includes(field))return;batchRows[at][field]=el.value.trim()===''?'':Number(el.value);renderBatch();});
     $('#batch-export').addEventListener('click',downloadBatch);
     $('#optics-override').addEventListener('change',e=>{state.optics.useOverride=e.target.checked;$('#optics-error').hidden=true;renderAll();});
+    $('#leinz-ct-enabled').addEventListener('change',e=>{state.optics.useLeinzCt=e.target.checked;renderAll();});
     $('#apply-optics').addEventListener('click',applyOpticalInputs);
     $('#optics-curve-basis').addEventListener('change',e=>{$('#optics-ref-index').disabled=e.target.value!=='reference-index';});
     $('#refresh-masters').addEventListener('click',async()=>{const button=$('#refresh-masters');if(masterManager?.isBusy()||adminManager?.isBusy()){toast('Penyimpanan master masih berlangsung.');return;}if(adminManager&&!adminManager.confirmLeave())return;if(masterManager?.isDirty()&&!masterManager.confirmLeave())return;button.disabled=true;try{applyCatalogs(await storage.refreshCatalogs());toast('Master terbaru telah dimuat.');}catch(err){toast(err.message);}finally{button.disabled=false;}});

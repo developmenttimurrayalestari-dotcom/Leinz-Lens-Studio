@@ -52,6 +52,7 @@ export function validateState(value, catalogs, { legacy = false } = {}) {
   if (value.shapeRevision !== undefined && value.shapeRevision !== null && (typeof value.shapeRevision !== 'string' || value.shapeRevision.length > 64)) throw validationError('Revisi bentuk tidak valid.');
   if (value.optics !== undefined) {
     if (!isObject(value.optics) || typeof value.optics.useOverride !== 'boolean') throw validationError('Pengaturan optik harus memuat useOverride boolean.');
+    if (value.optics.useLeinzCt !== undefined && typeof value.optics.useLeinzCt !== 'boolean') throw validationError('Status CT Leinz harus berupa boolean.');
     if (value.optics.useOverride || value.optics.profile !== undefined) {
       const checked = validateOpticalProfile(value.optics.profile);
       if (!checked.ok) throw validationError(checked.errors.join(' '));

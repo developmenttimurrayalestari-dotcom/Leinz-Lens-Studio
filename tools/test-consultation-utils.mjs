@@ -198,6 +198,17 @@ test('invalid optical overrides reject the whole consultation instead of inventi
   }
 });
 
+test('CT Leinz checkbox round-trips in consultation JSON and legacy files keep it disabled',()=>{
+  for(const enabled of [false,true]){
+    const input=consultation();
+    input.preview.optics={useOverride:false,useLeinzCt:enabled,profile:{minCenterMm:1.5,minEdgeMm:1.5}};
+    assert.deepEqual(consultationToState(input,catalogs).optics,input.preview.optics);
+  }
+  const input=consultation();input.preview.optics={useOverride:false,useLeinzCt:'true',profile:{}};
+  assert.throws(()=>consultationToState(input,catalogs),/useLeinzCt/);
+  assert.notEqual(consultationToState(consultation(),catalogs).optics.useLeinzCt,true);
+});
+
 function photochromicConsultation(uvExposure = 72.5) {
   const input = consultation();
   input.schema = 'trl-lens-consultation/1.4';

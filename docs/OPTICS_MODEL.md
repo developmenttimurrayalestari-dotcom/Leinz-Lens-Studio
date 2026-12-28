@@ -39,8 +39,44 @@ Ketiganya tidak selalu mempunyai angka yang sama. [Sumber ZEISS, halaman 2 PDF](
 
 Batas input minimum CT/ET 0,5–10 mm adalah batas perangkat lunak, **bukan
 rekomendasi produksi untuk semua bahan atau mounting**. Gunakan ketentuan lab,
-supplier, dan pemasangan yang berlaku. Default tetap 1,5 mm karena belum ada
-ketentuan spesifik Timur Raya Lestari yang membenarkan batas lebih rendah.
+supplier, dan pemasangan yang berlaku. Default tetap 1,5 mm selama
+opsi CT Leinz belum diaktifkan. Ketentuan per indeks tersedia sebagai opsi
+terpisah di bawah ini.
+
+## Ketentuan CT Leinz (opsional)
+
+Checkbox **Gunakan ketentuan CT Leinz** berada di atas preview A/B dan
+nonaktif secara default. Saat dimatikan, prioritas profil konsultasi, blank,
+produk, dan default serta hasil perhitungan sebelumnya tetap berlaku.
+
+Saat diaktifkan, aplikasi mengganti hanya input `minCenterMm` sesuai indeks
+masing-masing pasangan, untuk kedua mata R/L:
+
+| Indeks | Minimum CT awal |
+| --- | ---: |
+| 1.50 | 1,70 mm |
+| 1.60 | 1,50 mm |
+| 1.67 | 1,00 mm |
+| 1.74 | 1,00 mm |
+
+Indeks 1.56 dan 1.57 tidak diberi ketentuan awal. Administrator dapat mengubah
+nilai atau mengosongkannya di **Manage → CT Leinz**. Nilai kosong menggunakan
+minimum CT dari profil semula. Jika suatu indeks memiliki ketentuan, nilai itu
+menggantikan minimum CT dari profil aktif, termasuk override konsultasi;
+parameter ET, kurva depan, dan parameter optik lainnya tetap dipertahankan.
+
+Rumus pada `lens-optics.js` dan perender pada `lens-viewer.js` tidak diubah.
+Solver tetap mencari CT yang memenuhi minimum ET, sehingga CT hasil dapat
+lebih besar daripada ketentuan minimum, misalnya pada resep plus. Nilai CT
+tidak dipotong setelah perhitungan.
+
+Master tersimpan di `materials.leinzCtRules` sebagai objek indeks ke mm.
+Katalog lama yang belum memuat field ini menggunakan empat nilai awal di atas;
+objek kosong berarti tidak ada indeks yang diberi ketentuan. Penyimpanan memakai
+revisi master dan validasi yang sama dengan master lain, pada browser maupun
+MySQL. Field ini memakai penyimpanan ekstensi relasional yang sudah tersedia,
+sehingga tidak memerlukan migrasi database tambahan. Status checkbox tersimpan
+per konsultasi di `optics.useLeinzCt`, termasuk JSON ekspor/impor dan riwayat.
 
 Nilai `ct`/`et` pada master blank tetap berarti ketebalan **bahan baku**. Nilai itu
 tidak dipakai sebagai ketebalan finish, minimum finish, atau pengganti desain
@@ -167,6 +203,7 @@ tetap berasal dari referensi/input pengguna dengan lapisan transparansi visual.
 
 ```sh
 node --test tools/test-optics.mjs
+node --test tools/test-leinz-ct.mjs
 node tools/test-viewer.mjs
 ```
 

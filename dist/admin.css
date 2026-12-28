@@ -4,3 +4,8 @@
 .admin-user-form{padding:20px 0;border-bottom:1px solid var(--line,#e1e6da);margin-bottom:20px}
 .admin-user-form .mm-check{flex-direction:row;align-items:center}
 #admin-manager-root .mm-shell>h2{margin-top:0}
+.admin-ct-form{margin-top:24px}
+.admin-ct-form input{width:100%;min-width:180px;max-width:340px}
+.leinz-ct-controls{padding:16px;border:1px solid var(--line,#e1e6da);border-radius:12px;background:#fff;margin-bottom:16px}
+.leinz-ct-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.leinz-ct-controls p{margin:10px 0 0;font-size:13px;line-height:1.6;color:var(--muted,#676a62)}

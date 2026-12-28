@@ -14,6 +14,25 @@
   const finite = (value, min, max) => typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max;
   const text = (value, max, required = true) => typeof value === 'string' && value.length <= max && (!required || value.trim().length > 0) && !/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(value);
   const hex = value => value === null || /^#[0-9a-f]{6}$/i.test(value || '');
+  const DEFAULT_LEINZ_CT_RULES = Object.freeze({'1.50':1.7,'1.60':1.5,'1.67':1,'1.74':1});
+  const leinzCtRules = materials => ({...(materials?.leinzCtRules === undefined ? DEFAULT_LEINZ_CT_RULES : materials.leinzCtRules)});
+  function validateLeinzCtRules(value) {
+    const errors=[];
+    if(!isObject(value))return {ok:false,errors:['Ketentuan CT Leinz harus berupa objek indeks dan minimum CT.'],value:null};
+    for(const [index,minimum] of Object.entries(value)) {
+      if(!SIMULATOR_INDICES.includes(index))errors.push('Indeks CT Leinz '+index+' tidak didukung simulator.');
+      if(!finite(minimum,.5,10)||Math.abs(minimum*100-Math.round(minimum*100))>1e-8)errors.push('Minimum CT Leinz '+index+' harus 0.50–10.00 mm, maksimal dua desimal.');
+    }
+    return {ok:errors.length===0,errors,value:errors.length?null:clone(value)};
+  }
+  function applyLeinzCt(profile,index,materials,enabled=false) {
+    const result={...profile};
+    if(enabled===true) {
+      const minimum=leinzCtRules(materials)[Number(index).toFixed(2)];
+      if(minimum!==undefined)result.minCenterMm=minimum;
+    }
+    return result;
+  }
 
   function jsonProblem(value) {
     let nodes = 0, problem = '';
@@ -91,6 +110,7 @@
     for(const key of ['materials','shapes','tints'])if(!isObject(input[key])||input[key].schemaVersion!==1)add('Schema katalog '+key+' harus versi 1.');
     if(errors.length)return {ok:false,errors,value:null};
     const {materials,shapes,tints}=input;
+    if(materials.leinzCtRules!==undefined)validateLeinzCtRules(materials.leinzCtRules).errors.forEach(add);
     const indices=materialIndices({...materials,products:Array.isArray(materials.products)?materials.products:[]});
     if(!Array.isArray(indices)||!indices.length||indices.length>100||indices.some(n=>!validMaterialIndex(n))||new Set(indices).size!==indices.length)add('Indeks bahan harus unik, antara 1.01 dan 2.50, maksimal 100 pilihan.');
     const lists=[['produk',materials.products,1000],['blank',materials.blanks,10000],['aturan power',materials.rules,20000],['shape',shapes.items,200],['tint',tints.items,1000]];
@@ -201,7 +221,7 @@
     if(!result.ok)throw Object.assign(new Error(result.errors.join(' ')),{errors:result.errors});
     return result.value;
   }
-  const api={SCHEMA,INDICES,SIMULATOR_INDICES,materialIndices,validMaterialIndex,GROUPS,active,validId,validateOpticalProfile,contourProblem,validateCatalogBundle,validateCatalogs,deleteItems,summarizeCatalogs};
+  const api={SCHEMA,INDICES,SIMULATOR_INDICES,materialIndices,validMaterialIndex,GROUPS,active,validId,validateOpticalProfile,contourProblem,validateCatalogBundle,validateCatalogs,deleteItems,summarizeCatalogs,leinzCtRules,validateLeinzCtRules,applyLeinzCt};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
   global.LeinzCatalogModel=api;
 })(typeof window!=='undefined'?window:globalThis);

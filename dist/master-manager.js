@@ -357,7 +357,7 @@
     }
     _tintsHtml(){
       const rows=this.catalogs.tints.items.filter(t=>this._matches(t,[t.code,t.name,t.group,t.kind])),shown=rows.slice(0,this.tintLimit);
-      return '<div class="mm-section-actions"><button type="button" class="button primary" data-mm-action="new-tint">+ Tambah tint</button><button type="button" class="button secondary" data-mm-action="navigate-reference">Lihat lembar acuan warna ↗</button><p>Warna digital bukan pengukuran transmisi atau resep pewarnaan.</p></div><div class="mm-tint-grid">'+shown.map(t=>'<article class="mm-tint-card '+(!active(t)?'is-archived':'')+'"><div class="mm-card-top">'+this._selectionCheckbox('tint',t.code,t.code)+'<span class="mm-record-code">'+esc(t.code)+'</span>'+statusBadge(t)+'</div><div class="mm-tint-sample '+(!t.previewHex?'no-color':'')+'" style="'+swatchStyle(t)+'">'+(!t.previewHex?'<span>'+(t.referenceStatus==='percent-conflict'?'Acuan konflik':'Tanpa warna baku')+'</span>':'')+'</div><h3>'+esc(t.name)+'</h3><p>'+esc(t.kind==='Gradient'?'Gradasi':'Solid')+' · '+esc({fashion:'Regular',sunglass:'Sunglass',therapeutic:'Therapeutic',special:'Khusus'}[t.group]||t.group)+(t.nominalPercent!==null?' · label '+fmt(t.nominalPercent)+'%':'')+'</p><small class="'+(t.referenceStatus==='percent-conflict'?'mm-warning-text':'')+'">'+esc(t.referenceStatus==='percent-conflict'?'Konflik acuan belum diselesaikan':t.referenceStatus==='manual'?'Acuan digital manual':t.referenceStatus==='missing'?'Memerlukan acuan tambahan':'Memiliki rujukan sumber')+'</small><div class="mm-card-actions"><button type="button" class="button secondary" data-mm-action="edit-tint" data-mm-id="'+esc(t.code)+'" aria-label="Ubah tint '+esc(t.code)+'">Ubah</button><button type="button" class="text-button mm-delete" data-mm-action="delete-tint" data-mm-id="'+esc(t.code)+'">Hapus</button><button type="button" class="text-button" data-mm-action="copy-tint" data-mm-id="'+esc(t.code)+'">Salin</button><button type="button" class="text-button mm-muted-action" data-mm-action="toggle-tint" data-mm-id="'+esc(t.code)+'">'+(active(t)?'Arsipkan':'Aktifkan')+'</button></div></article>').join('')+'</div>'+(rows.length>shown.length?'<div class="mm-load-more"><button type="button" class="button secondary" data-mm-action="more-tints">Tampilkan lebih banyak ('+(rows.length-shown.length)+')</button></div>':'')+(rows.length?'':'<div class="mm-empty"><h3>Tidak ada tint yang sesuai.</h3><p>Ubah pencarian atau tampilkan arsip.</p></div>');
+      return '<div class="mm-section-actions"><button type="button" class="button primary" data-mm-action="new-tint">+ Tambah tint</button><button type="button" class="button secondary" data-mm-action="export-tints">Ekspor tinting JSON</button><button type="button" class="button secondary" data-mm-action="navigate-reference">Lihat lembar acuan warna ↗</button><p>Warna digital bukan pengukuran transmisi atau resep pewarnaan.</p></div><div class="mm-tint-grid">'+shown.map(t=>'<article class="mm-tint-card '+(!active(t)?'is-archived':'')+'"><div class="mm-card-top">'+this._selectionCheckbox('tint',t.code,t.code)+'<span class="mm-record-code">'+esc(t.code)+'</span>'+statusBadge(t)+'</div><div class="mm-tint-sample '+(!t.previewHex?'no-color':'')+'" style="'+swatchStyle(t)+'">'+(!t.previewHex?'<span>'+(t.referenceStatus==='percent-conflict'?'Acuan konflik':'Tanpa warna baku')+'</span>':'')+'</div><h3>'+esc(t.name)+'</h3><p>'+esc(t.kind==='Gradient'?'Gradasi':'Solid')+' · '+esc({fashion:'Regular',sunglass:'Sunglass',therapeutic:'Therapeutic',special:'Khusus'}[t.group]||t.group)+(t.nominalPercent!==null?' · label '+fmt(t.nominalPercent)+'%':'')+'</p><small class="'+(t.referenceStatus==='percent-conflict'?'mm-warning-text':'')+'">'+esc(t.referenceStatus==='percent-conflict'?'Konflik acuan belum diselesaikan':t.referenceStatus==='manual'?'Acuan digital manual':t.referenceStatus==='missing'?'Memerlukan acuan tambahan':'Memiliki rujukan sumber')+'</small><div class="mm-card-actions"><button type="button" class="button secondary" data-mm-action="edit-tint" data-mm-id="'+esc(t.code)+'" aria-label="Ubah tint '+esc(t.code)+'">Ubah</button><button type="button" class="text-button mm-delete" data-mm-action="delete-tint" data-mm-id="'+esc(t.code)+'">Hapus</button><button type="button" class="text-button" data-mm-action="copy-tint" data-mm-id="'+esc(t.code)+'">Salin</button><button type="button" class="text-button mm-muted-action" data-mm-action="toggle-tint" data-mm-id="'+esc(t.code)+'">'+(active(t)?'Arsipkan':'Aktifkan')+'</button></div></article>').join('')+'</div>'+(rows.length>shown.length?'<div class="mm-load-more"><button type="button" class="button secondary" data-mm-action="more-tints">Tampilkan lebih banyak ('+(rows.length-shown.length)+')</button></div>':'')+(rows.length?'':'<div class="mm-empty"><h3>Tidak ada tint yang sesuai.</h3><p>Ubah pencarian atau tampilkan arsip.</p></div>');
     }
     _notice(message,kind='success'){
       this.notice=message;this.noticeKind=kind;
@@ -514,6 +514,16 @@
       const payload={schema:IMPORT_SCHEMA,exportedAt:date,storageMode:this.mode,draft, cataloguesAreLiveStock:false,catalogs:clone(value)};
       this._download(payload,'Leinz-Master-Data'+(draft?'-Draft':'')+'-'+date.slice(0,10)+'.json');
     }
+    exportTints(){
+      const payload=clone(this.catalogs.tints),items=payload.items;
+      payload.summary={...payload.summary,total:items.length,
+        solid:items.filter(t=>t.kind==='Solid').length,gradient:items.filter(t=>t.kind==='Gradient').length,
+        previewAvailable:items.filter(t=>!!t.previewHex).length,
+        groups:items.reduce((counts,t)=>{counts[t.group]=(counts[t.group]||0)+1;return counts;},{}),
+        referenceStatuses:items.reduce((counts,t)=>{counts[t.referenceStatus]=(counts[t.referenceStatus]||0)+1;return counts;},{})};
+      this._download(payload,'Leinz-Master-Tinting-'+new Date().toISOString().slice(0,10)+'.json');
+      this._notice(items.length+' kode tinting diekspor ke JSON, termasuk arsip.');
+    }
     _download(payload,filename){
       const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});
       const url=global.URL.createObjectURL(blob),a=global.document.createElement('a');
@@ -571,6 +581,7 @@
       if(action.startsWith('delete-')){this.deleteItems(action.slice(7),[id]);return;}
       if(action==='select-product'){this.productId=id;this.blankFilter='';this._renderList();return;}
       if(action==='export'){this.exportCatalogs();return;}
+      if(action==='export-tints'){this.exportTints();return;}
       if(action==='export-draft'){
         try{this.exportCatalogs(buildCandidate(this.catalogs,this.draft),{draft:true});}catch(e){this._editorErrors([e.message]);}return;
       }

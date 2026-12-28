@@ -29,7 +29,24 @@
     setBusy(value){if(value===this.busy)return;this.busy=value;this.root.setAttribute('aria-busy',String(value));if(value){this.disabled=[...this.root.querySelectorAll('button,input,select')].map(el=>[el,el.disabled]);for(const [el]of this.disabled)el.disabled=true;}else{for(const [el,disabled]of this.disabled||[])if(this.root.contains(el))el.disabled=disabled;}}
     render(){
       this.root.classList.add('master-manager');
-      this.root.innerHTML='<div class="mm-shell"><h2>'+ (this.tab==='indices'?'Indeks Bahan':'Manage User')+'</h2><p>'+(this.tab==='indices'?'Kelola pilihan indeks pada form produk bahan. Indeks yang dipakai produk harus dipertahankan.':'Administrator dapat membuka Manage. User hanya dapat membuka Studio Lensa.')+'</p><p data-admin-message role="status" hidden></p>'+(this.tab==='indices'?this.indicesHtml():this.usersHtml())+'</div>';
+      const titles={indices:'Indeks Bahan','leinz-ct':'Ketentuan CT Leinz',users:'Manage User'};
+      const descriptions={indices:'Kelola pilihan indeks pada form produk bahan. Indeks yang dipakai produk harus dipertahankan.','leinz-ct':'Atur minimum CT lensa jadi per indeks. Ketentuan berlaku untuk R dan L pada pasangan A dan B saat checkbox CT Leinz di Studio diaktifkan.',users:'Administrator dapat membuka Manage. User hanya dapat membuka Studio Lensa.'};
+      this.root.innerHTML='<div class="mm-shell"><h2>'+titles[this.tab]+'</h2><p>'+descriptions[this.tab]+'</p><p data-admin-message role="status" hidden></p>'+(this.tab==='indices'?this.indicesHtml():this.tab==='leinz-ct'?this.leinzCtHtml():this.usersHtml())+'</div>';
+    }
+    leinzCtHtml(){
+      const model=global.LeinzCatalogModel,rules=model.leinzCtRules(this.getCatalogs().materials);
+      return '<form data-admin-form="leinz-ct" class="admin-ct-form"><div class="mm-table-scroll"><table class="mm-table"><thead><tr><th>Indeks lensa</th><th>Minimum CT Leinz (mm)</th></tr></thead><tbody>'+model.SIMULATOR_INDICES.map(index=>'<tr><td>'+index+'</td><td><input name="ct-'+index+'" aria-label="Minimum CT Leinz indeks '+index+' dalam mm" type="number" min="0.50" max="10" step="0.01" value="'+esc(rules[index]??'')+'" placeholder="Ikuti perhitungan semula"></td></tr>').join('')+'</tbody></table></div><p class="mm-form-note">Kosongkan nilai untuk mengikuti batas CT semula pada indeks tersebut. Saat CT Leinz aktif, nilai yang diisi menggantikan minimum CT dari profil konsultasi, blank, atau produk; batas ET dan rumus optik tetap digunakan. CT hasil perhitungan dapat lebih besar untuk memenuhi ketebalan tepi.</p><button type="submit" class="button primary">Simpan ketentuan CT Leinz</button></form>';
+    }
+    async saveLeinzCtRules(rules){
+      const checked=global.LeinzCatalogModel.validateLeinzCtRules(rules);
+      if(!checked.ok){this.message(checked.errors.join(' '),true);return;}
+      const next=JSON.parse(JSON.stringify(this.getCatalogs()));next.materials.leinzCtRules=checked.value;
+      this.setBusy(true);
+      try{
+        const saved=await this.storage.saveCatalogs(next);
+        this.onCatalogs(saved);this.dirty=false;this.render();this.message('Ketentuan CT Leinz tersimpan.');
+      }catch(error){this.message(error.message,true);}
+      finally{this.setBusy(false);}
     }
     indicesHtml(){
       const materials=this.getCatalogs().materials,indices=global.LeinzCatalogModel.materialIndices(materials);
@@ -62,6 +79,14 @@
       await this.saveIndices(global.LeinzCatalogModel.materialIndices(materials).filter(n=>n!==index));
     }
     async submit(form){
+      if(form.dataset.adminForm==='leinz-ct'){
+        const rules={};
+        for(const index of global.LeinzCatalogModel.SIMULATOR_INDICES){
+          const value=form.elements.namedItem('ct-'+index).value.trim();
+          if(value!=='')rules[index]=Number(value);
+        }
+        await this.saveLeinzCtRules(rules);return;
+      }
       if(form.dataset.adminForm==='index'){
         const value=Number(form.elements.index.value),index=value.toFixed(2),indices=global.LeinzCatalogModel.materialIndices(this.getCatalogs().materials);
         if(!Number.isFinite(value)||Math.abs(value*100-Math.round(value*100))>1e-8||!global.LeinzCatalogModel.validMaterialIndex(index)){this.message('Isi indeks 1.01–2.50 dengan maksimal dua desimal.',true);return;}

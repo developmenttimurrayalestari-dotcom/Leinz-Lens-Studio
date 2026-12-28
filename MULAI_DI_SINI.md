@@ -20,6 +20,33 @@ Jalankan semua perintah aplikasi dari folder yang memuat `package.json`.
 Paket tidak memasang server MySQL dan tidak menyertakan akun/password siap
 pakai. MariaDB dan MySQL 8 tidak termasuk target paket ini.
 
+### Jika `npm start` berhenti pada `max_allowed_packet`
+
+Pesan ini berarti batas paket pada server MySQL kurang dari 8 MB. Hubungkan
+alat administrasi database ke server yang sama dengan `MYSQL_HOST` dan
+`MYSQL_PORT` pada `.env`, menggunakan akun DBA, lalu jalankan
+[`database/fix-max-allowed-packet.sql`](database/fix-max-allowed-packet.sql).
+Skrip menaikkan batas menjadi minimal 16 MB tanpa mengubah tabel aplikasi.
+
+Jika muncul `ER_SPECIFIC_ACCESS_DENIED_ERROR`, akun tersebut tidak memiliki
+hak `SUPER` yang diperlukan MySQL 5.7. Minta administrator database menjalankan
+skrip; akun login website berbeda dari akun administrator MySQL.
+
+Agar pengaturan bertahan setelah restart MySQL, administrator juga perlu
+menyesuaikan file konfigurasi aktif **di server database** (`my.cnf` pada Linux
+atau `my.ini` pada Windows), pada bagian berikut:
+
+```ini
+[mysqld]
+max_allowed_packet=16M
+```
+
+Pertahankan nilai yang lebih besar jika server sudah menggunakannya. Untuk
+database di server lain, perubahan dilakukan di server tersebut. Pengaturan
+ini bukan variabel `.env` aplikasi. Setelah perintah SQL berhasil, jalankan
+kembali `npm run doctor` lalu `npm start`. Rincian tersedia pada
+[panduan ukuran paket MySQL](docs/INSTALL_MYSQL57.md#ukuran-paket-mysql).
+
 ## 2. Ekstrak, pasang dependency, dan periksa source
 
 Ekstrak ZIP, masuk ke folder `leinz-lens-studio`, lalu jalankan:

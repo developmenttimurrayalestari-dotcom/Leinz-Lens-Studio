@@ -188,6 +188,37 @@ function fakeManager(saveCatalogs){
     closeEditor:()=>{m.draft=null;},closeImport:()=>{m.importReview=null;},onChange:value=>m.changes.push(value)});
   return m;
 }
+test('tint-only export includes current edits and archives beyond the filtered page with fresh totals',()=>{
+  for(const mode of ['browser','mysql']){
+    const m=fakeManager(()=>{throw Error('Export must not save catalogs.');});
+    Object.assign(m,{mode,tab:'tints',filter:{tints:'01G'},showArchived:false,tintLimit:1});
+    m.catalogs.tints.items[0].name='Updated tint';
+    m.catalogs.tints.items[0].active=false;
+    const added={...structuredClone(m.catalogs.tints.items[0]),code:'CUSTOM-EXPORT',name:'Custom export',kind:'Solid',group:'special',referenceStatus:'manual',previewHex:'#123456',active:true};
+    m.catalogs.tints.items.push(added);
+    const before=structuredClone(m.catalogs);
+    let payload,filename;
+    m._download=(value,name)=>{payload=value;filename=name;};
+    m.exportTints();
+    assert.deepEqual(m.catalogs,before);
+    assert.deepEqual(payload.items,before.tints.items);
+    assert.deepEqual(payload.sources,before.tints.sources);
+    assert.deepEqual(payload.pdfOnlySwatches,before.tints.pdfOnlySwatches);
+    assert.equal(payload.items[0].active,false);
+    assert.equal(payload.summary.total,before.tints.items.length);
+    assert.equal(payload.summary.solid,source.tints.summary.solid+1);
+    assert.equal(payload.summary.groups.special,source.tints.summary.groups.special+1);
+    assert.equal(payload.summary.referenceStatuses.manual,1);
+    assert.equal(payload.summary.previewAvailable,source.tints.summary.previewAvailable+1);
+    assert.equal(payload.schemaVersion,source.tints.schemaVersion);
+    assert.equal(Object.hasOwn(payload,'materials'),false);
+    assert.equal(Object.hasOwn(payload,'shapes'),false);
+    assert.match(filename,/^Leinz-Master-Tinting-\d{4}-\d{2}-\d{2}\.json$/);
+    payload.items[0].name='Changed export';
+    assert.equal(m.catalogs.tints.items[0].name,'Updated tint');
+  }
+});
+
 test('master save waits for acknowledgement, prevents duplicate submissions and adopts canonical response',async()=>{
   let resolve,count=0;
   const m=fakeManager(()=>{count++;return new Promise(r=>{resolve=r;});});

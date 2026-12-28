@@ -23,6 +23,10 @@
       const checked=catalogModel?.validateOpticalProfile(preview.optics.profile);
       if(!checked?.ok)throw Error('Profil perhitungan CT/ET tidak valid. '+(checked?.errors?.join(' ')||'Validator belum tersedia.'));
       optics={useOverride:preview.optics.useOverride,profile:checked.value};
+      if(preview.optics.useLeinzCt!==undefined){
+        if(typeof preview.optics.useLeinzCt!=='boolean')throw Error('Pengaturan CT/ET useLeinzCt harus berupa boolean.');
+        optics.useLeinzCt=preview.optics.useLeinzCt;
+      }
     }
     if(display!==undefined&&!object(display))throw Error('Pengaturan frame harus berupa objek.');
     if(preview.cameraSynchronized!==undefined&&typeof preview.cameraSynchronized!=='boolean')throw Error('Status sinkronisasi kamera harus berupa boolean.');

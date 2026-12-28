@@ -655,6 +655,26 @@ assert.equal(profiled._measurementAnnotations.length, 3, 'Only frame dimensions 
 profiled.mesh.vertices.forEach(p => numeric(p.x, p.y, p.z, p.g));
 profiled.destroy();
 
+// CT Leinz feeds the same profile into the surfaces, measurements and labels.
+const ctSandbox={module:{exports:{}}};
+vm.runInNewContext(fs.readFileSync(new URL('../dist/catalog-model.js',import.meta.url),'utf8'),ctSandbox);
+const ctPolicy=ctSandbox.module.exports;
+const leinzPreview=new LensViewer(canvas(),{pairMode:true,eyeLayout:'wearer',showMeasurements:true,
+  shapePoints:shapes[0].points,sph:-6,cyl:0});
+for(const [index,minimum]of Object.entries(ctPolicy.leinzCtRules({}))){
+  const profiles=enabled=>Object.fromEntries(['R','L'].map(eye=>[eye,ctPolicy.applyLeinzCt({minCenterMm:1.5,minEdgeMm:1.5},index,{},enabled)]));
+  leinzPreview.setOptions({index:Number(index),opticalProfiles:profiles(false)});
+  const before=JSON.stringify(leinzPreview.getThicknessMetrics()),geometry=JSON.stringify(leinzPreview.mesh.vertices),contour=JSON.stringify(leinzPreview.mesh.contour);
+  leinzPreview.setOptions({opticalProfiles:profiles(true)});
+  for(const eye of ['R','L'])close(leinzPreview.getThicknessMetrics().eyes[eye].centerThicknessMm,minimum);
+  assert.equal(leinzPreview._measurementAnnotations.filter(x=>x.kind==='center').length,2);
+  assert.equal(JSON.stringify(leinzPreview.mesh.contour),contour);
+  leinzPreview.setOptions({opticalProfiles:profiles(false)});
+  assert.equal(JSON.stringify(leinzPreview.getThicknessMetrics()),before,'Disabling CT Leinz must restore both eyes exactly.');
+  assert.equal(JSON.stringify(leinzPreview.mesh.vertices),geometry,'Disabling CT Leinz must restore the rendered surfaces exactly.');
+}
+leinzPreview.destroy();
+
 // Measurement labels stay attached to each pair's viewport while numeric values
 // retain true mm under camera rotations. The leader must identify the thickest
 // physical location, including an interior plus-lens maximum.
