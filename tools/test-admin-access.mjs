@@ -30,6 +30,8 @@ test('application navigation hides Manage for users and rejects every Manage ent
   access.setStorage({mode:'mysql',authenticated:true,user:{role:'administrator'}});access.applyAccess();assert.equal(access.canManage(),true);assert(managed.every(el=>!el.hidden));
   access.setStorage({mode:'mysql',authenticated:false,user:{role:'administrator'}});access.applyAccess();assert.equal(access.canManage(),false);assert(managed.every(el=>el.hidden));
   access.setStorage({mode:'browser',authenticated:true});assert.equal(access.canManage(),true);
+  access.setStorage({mode:'simulator',authenticated:true,user:{role:'administrator'}});access.applyAccess();assert.equal(access.canManage(),false);assert(managed.every(el=>el.hidden));
+  assert.equal(access.showManage('leinz-ct'),false);
 });
 
 test('admin forms render custom indices and restore controls after nested save/load failures',()=>{

@@ -7,6 +7,7 @@ Jalankan semua perintah aplikasi dari folder yang memuat `package.json`.
 
 **Panduan database:** [docs/DATABASE_IMPORT.md](docs/DATABASE_IMPORT.md)  
 **Panduan instalasi Windows/Linux:** [docs/INSTALL_MYSQL57.md](docs/INSTALL_MYSQL57.md)  
+**URL simulator Android WebView:** [docs/ANDROID_WEBVIEW.md](docs/ANDROID_WEBVIEW.md)  
 **Hasil QA paket ini:** [docs/QA_RELEASE_2_2_0.md](docs/QA_RELEASE_2_2_0.md)
 
 ## 1. Siapkan perangkat lunak dan database

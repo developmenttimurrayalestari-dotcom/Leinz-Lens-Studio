@@ -19,9 +19,9 @@
   };
   class LeinzStorage {
     constructor({runtime, fetchImpl, localStorage, onStatus = () => {}, timeoutMs = 15000} = {}) {
-      if (!runtime || !['browser','mysql'].includes(runtime.mode)) throw error('Konfigurasi penyimpanan belum dapat dimuat. Muat ulang halaman.', 'RUNTIME_MISSING');
+      if (!runtime || !['browser','mysql','simulator'].includes(runtime.mode)) throw error('Konfigurasi penyimpanan belum dapat dimuat. Muat ulang halaman.', 'RUNTIME_MISSING');
       this.mode = runtime.mode;
-      this.apiBase = runtime.apiBase || '/api';
+      this.apiBase = runtime.apiBase || (this.mode === 'simulator' ? '/api/simulator' : '/api');
       if (!/^\/[A-Za-z0-9/_-]+$/.test(this.apiBase)) throw error('Alamat API tidak valid.', 'RUNTIME_INVALID');
       this.fetch = fetchImpl || global.fetch?.bind(global);
       try { this.local = localStorage || global.localStorage; } catch { this.local = null; }
@@ -70,6 +70,9 @@
       } finally { clearTimeout(timer); }
     }
     async connect() {
+      if (this.mode === 'simulator') {
+        this.authenticated = true; this.user = {role:'user',username:'Simulator'}; this._emit(); return {authenticated:true,user:this.user};
+      }
       if (this.mode === 'browser') { this._emit(); return {authenticated:true}; }
       const session = await this._request('/session');
       this.authenticated = session.authenticated === true;
@@ -104,6 +107,13 @@
       return equal(left,right);
     }
     async load() {
+      if (this.mode === 'simulator') {
+        const result = await this._request('/bootstrap');
+        if (!result.catalogs || !result.skus) throw error('Master simulator belum lengkap.', 'INVALID_RESPONSE');
+        this._accept(CATALOG_KEY,{value:result.catalogs,revision:result.catalogRevision});
+        this._accept('leinz-sku-catalog-v1',result.skus);
+        this.loaded = true; this._emit(); return this.getCatalogs();
+      }
       if (this.mode === 'browser') {
         const names = ['tints','materials','shapes'];
         const values = await Promise.all(names.map(async name => {
@@ -149,6 +159,7 @@
       return this.getCatalogs();
     }
     async refreshCatalogs() {
+      if (this.mode === 'simulator') return this.load();
       if (this.pending.has(CATALOG_KEY)) throw error('Masih ada perubahan master tertunda. Selesaikan penyimpanan atau muat ulang halaman dengan meninjau draft terlebih dahulu.', 'PENDING_WRITES');
       if (this.mode === 'mysql') this._accept(CATALOG_KEY,await this._request('/catalogs'));
       else {
@@ -158,11 +169,19 @@
       return this.getCatalogs();
     }
     getItem(key) {
+      if (this.mode === 'simulator' && ['state','saved'].includes(KEYS[key])) return this.local?.getItem('leinz-webview:'+key) ?? null;
       if (this.mode === 'browser') return this.local?.getItem(key) ?? null;
       if (!Object.hasOwn(KEYS,key)) throw error('Jenis data tidak dikenal.', 'INVALID_KEY');
       return this.documents.get(key)?.text ?? null;
     }
     setItem(key, text, options = {}) {
+      if (this.mode === 'simulator') {
+        if (!['state','saved'].includes(KEYS[key])) return Promise.reject(error('Master simulator hanya dapat dibaca.', 'READ_ONLY',403));
+        try {
+          if (!this.local) throw error('Penyimpanan WebView tidak tersedia. Gunakan ekspor JSON.', 'LOCAL_STORAGE');
+          JSON.parse(text); this.local.setItem('leinz-webview:'+key,text); this.failures.delete(key); this._emit(); return Promise.resolve();
+        } catch (e) { this.failures.set(key,e); this._emit(); return Promise.reject(e); }
+      }
       if (this.mode === 'browser') {
         try {
           if (!this.local) throw error('Penyimpanan browser tidak tersedia. Gunakan ekspor JSON.', 'LOCAL_STORAGE');

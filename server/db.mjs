@@ -330,6 +330,18 @@ export class MysqlStore {
     } catch (error) { await connection.rollback(); throw error; }
     finally { connection.release(); }
   }
+  async simulatorBootstrap() {
+    const connection = await this.pool.getConnection();
+    try {
+      await connection.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
+      await connection.beginTransaction();
+      const catalog = await this.getCatalogs(connection);
+      const skus = await this.getDocument(null, 'skus', connection);
+      await connection.commit();
+      return { catalogs: catalog.value, catalogRevision: catalog.revision, skus };
+    } catch (error) { await connection.rollback(); throw error; }
+    finally { connection.release(); }
+  }
   async bootstrap(userId) {
     const connection = await this.pool.getConnection();
     try {

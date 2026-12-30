@@ -33,7 +33,7 @@
   async function writeStorage(key,value){try{await storage.setItem(key,JSON.stringify(value));storageOK=true;return true;}catch{storageOK=false;return false;}}
   async function flushState(){clearTimeout(saveTimer);if(!state)return true;const serial=stateChangeSerial,snapshot=JSON.parse(JSON.stringify(state));const ok=await writeStorage(STATE_KEY,snapshot);if(ok)stateSavedSerial=Math.max(stateSavedSerial,serial);return ok;}
   function persist(){clearTimeout(saveTimer);stateChangeSerial++;saveTimer=setTimeout(()=>{flushState();},storage?.mode==='mysql'?400:150);}
-  function canManage(){return storage?.mode==='browser'||storage?.authenticated&&storage?.user?.role==='administrator';}
+  function canManage(){return storage?.mode!=='simulator'&&(storage?.mode==='browser'||storage?.authenticated&&storage?.user?.role==='administrator');}
   function applyAccess(){
     const allowed=canManage();
     $$('[data-tab="manage"], [data-tab="materials"], [data-tab="reference"], [data-tab="skus"], [data-manage-tab], #show-candidates').forEach(el=>{el.hidden=!allowed;});
@@ -41,9 +41,9 @@
   }
   function renderStorageStatus(info){
     if(!$('#storage-status'))return;
-    const mysql=info.mode==='mysql';
-    $('#storage-mode').textContent=mysql?'MySQL · '+(info.user?.username||'akun perusahaan'):'Data di browser ini';
-    $('#storage-message').textContent=info.message||(info.saving?'Menyimpan…':info.pending?'Perubahan menunggu penyimpanan.':mysql?'Data tersimpan di server.':'Gunakan ekspor JSON untuk cadangan.');
+    const mysql=info.mode==='mysql',simulator=info.mode==='simulator';
+    $('#storage-mode').textContent=mysql?'MySQL · '+(info.user?.username||'akun perusahaan'):simulator?'Simulator - WebView':'Data di browser ini';
+    $('#storage-message').textContent=info.message||(info.saving?'Menyimpan…':info.pending?'Perubahan menunggu penyimpanan.':mysql?'Data tersimpan di server.':simulator?'Master dari server. Draft dan riwayat tersimpan pada perangkat ini.':'Gunakan ekspor JSON untuk cadangan.');
     $('#storage-status').classList.toggle('is-error',!!info.message);
     $('#storage-retry').hidden=!mysql||!info.pending||info.conflict||!info.authenticated;
     $('#storage-retry').disabled=info.saving;
@@ -621,7 +621,7 @@ function rebuildMasterMaps(){
     $('#download-json').addEventListener('click',()=>{downloadBlob(new Blob([JSON.stringify(payload(),null,2)],{type:'application/json'}),'leinz-consultation-'+timestamp()+'.json');toast('Ringkasan JSON diunduh.');});
     $('#print-summary').addEventListener('click',()=>{const title=$('#consultation-title').value.trim()||'Pilihan warna lensa';$('#print-area').innerHTML='<p class="print-kicker">LEINZ LENS STUDIO / TIMUR RAYA LESTARI</p><h1>'+esc(title)+'</h1>'+summaryMarkup()+'<p class="dialog-note">Draft konsultasi, '+esc(new Date().toLocaleString('id-ID'))+'. Warna layar dan bentuk 3D adalah ilustrasi. Ketebalan akhir serta kesesuaian tint–material belum diverifikasi melalui Lensware. Persentase tint bukan hasil pengukuran VLT.</p>';window.print();});
     for(const key of ['summary','saved'])$('#'+key+'-dialog').addEventListener('click',e=>{if(e.target===e.currentTarget){const r=e.currentTarget.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)e.currentTarget.close();}});
-    window.addEventListener('beforeunload',event=>{if(allowDiscardOnReload)return;if(masterManager?.isDirty()||masterManager?.isBusy()||adminManager?.isDirty()||adminManager?.isBusy()||skuManager?.draft){event.preventDefault();event.returnValue='';return;}if(storage.mode==='browser'){storage.setItem(STATE_KEY,JSON.stringify(state)).catch(()=>{});return;}if(stateChangeSerial>stateSavedSerial||storage.status().pending){event.preventDefault();event.returnValue='';}});
+    window.addEventListener('beforeunload',event=>{if(allowDiscardOnReload)return;if(masterManager?.isDirty()||masterManager?.isBusy()||adminManager?.isDirty()||adminManager?.isBusy()||skuManager?.draft){event.preventDefault();event.returnValue='';return;}if(['browser','simulator'].includes(storage.mode)){storage.setItem(STATE_KEY,JSON.stringify(state)).catch(()=>{});return;}if(stateChangeSerial>stateSavedSerial||storage.status().pending){event.preventDefault();event.returnValue='';}});
   }
   async function init(){
     installIcons();

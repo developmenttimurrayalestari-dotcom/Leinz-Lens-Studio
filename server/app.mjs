@@ -86,6 +86,11 @@ export function createApp({ store, config, logger = console }) {
         if (current.user.role !== 'administrator') throw new AppError(403, 'administrator_required', 'Menu Manage hanya dapat diakses administrator.');
         return current;
       };
+      if (pathname === '/api/simulator' || pathname.startsWith('/api/simulator/')) {
+        if (req.method !== 'GET') throw new AppError(405, 'method', 'Simulator hanya menyediakan pembacaan master.');
+        if (pathname !== '/api/simulator/bootstrap') throw new AppError(404, 'not_found', 'Endpoint simulator tidak ditemukan.');
+        return sendJson(res, 200, await store.simulatorBootstrap());
+      }
       if (pathname === '/api/health' && req.method === 'GET') {
         return sendJson(res, 200, { status: 'ok', version: APP_VERSION, ...(await store.health()) });
       }
@@ -167,19 +172,24 @@ export function createApp({ store, config, logger = console }) {
       }
       if (pathname.startsWith('/api/')) throw new AppError(404, 'not_found', 'Endpoint tidak ditemukan.');
       if (!['GET', 'HEAD'].includes(req.method)) throw new AppError(405, 'method', 'Metode permintaan tidak tersedia.');
-      if (pathname === '/runtime-config.js') {
-        const code = 'window.LEINZ_RUNTIME=' + JSON.stringify({ mode: 'mysql', apiBase: '/api', version: APP_VERSION }) + ';\n';
+      if (pathname === '/simulator') {
+        res.writeHead(308, { Location: '/simulator/', 'Cache-Control': 'no-store' }); return res.end();
+      }
+      const simulator = pathname.startsWith('/simulator/');
+      const assetPath = simulator ? pathname.slice('/simulator'.length) : pathname;
+      if (assetPath === '/runtime-config.js') {
+        const code = 'window.LEINZ_RUNTIME=' + JSON.stringify({ mode: simulator ? 'simulator' : 'mysql', apiBase: simulator ? '/api/simulator' : '/api', version: APP_VERSION }) + ';\n';
         res.writeHead(200, { 'Content-Type': TYPES['.js'], 'Cache-Control': 'no-store', 'Content-Length': Buffer.byteLength(code) }); return res.end(req.method === 'HEAD' ? undefined : code);
       }
       if (pathname.split('/').some(part => part.startsWith('.'))) throw new AppError(404, 'not_found', 'Berkas tidak ditemukan.');
       // Authenticated catalog downloads use the same committed MySQL master as
       // bootstrap/Manage. Never return the unedited seed file in server mode.
-      const catalogAsset = pathname.match(/^\/assets\/(materials|shapes|tints)\.json$/);
+      const catalogAsset = assetPath.match(/^\/assets\/(materials|shapes|tints)\.json$/);
       if (catalogAsset) {
-        await requireSession();
+        if (!simulator) await requireSession();
         return sendJson(res, 200, (await store.getCatalogs()).value[catalogAsset[1]]);
       }
-      let target = resolve(staticRoot, '.' + (pathname === '/' ? '/index.html' : pathname));
+      let target = resolve(staticRoot, '.' + (assetPath === '/' ? '/index.html' : assetPath));
       if (!target.startsWith(staticRoot + sep)) throw new AppError(404, 'not_found', 'Berkas tidak ditemukan.');
       try { target = await realpath(target); } catch (error) { if (['ENOENT', 'ENOTDIR'].includes(error.code)) throw new AppError(404, 'not_found', 'Berkas tidak ditemukan.'); throw error; }
       if (!target.startsWith(staticRoot + sep) || !(await stat(target)).isFile()) throw new AppError(404, 'not_found', 'Berkas tidak ditemukan.');
